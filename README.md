@@ -14,9 +14,12 @@ python3 -m http.server 8000
 ```
 
 Then visit `http://localhost:8000`. The app uses Leaflet, OpenStreetMap tiles,
-the Overpass API for nearby map features, and Nominatim for place search. It
-needs an internet connection; location search uses the browser's geolocation
-permission when requested.
+the Overpass API for nearby map features, and Nominatim for place search. On
+Vercel, `/api/overpass` routes each nearby search to a regional Overpass
+instance and falls back to alternate instances if one is unavailable. For a
+local static server, the app uses the primary Overpass instance directly. An
+internet connection is required; location search uses the browser's
+geolocation permission when requested.
 
 The feature guide is a curated catalog of common OpenStreetMap tags, not an
 exhaustive list of every tag in the OpenStreetMap database. Results are queried

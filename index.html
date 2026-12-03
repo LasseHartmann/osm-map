@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f6f7f5" />
     <title>Fieldnotes — explore OpenStreetMap</title>
     <link rel="preconnect" href="https://unpkg.com" />
@@ -93,6 +93,12 @@
             </svg>
             <input id="place-input" type="search" placeholder="Search a place or address" autocomplete="off" />
           </label>
+          <button class="toolbar-button place-submit-button" type="submit" aria-label="Search for place" title="Search for place">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="8.7" cy="8.7" r="5.7"></circle>
+              <path d="m13 13 4 4"></path>
+            </svg>
+          </button>
           <button class="toolbar-button locate-button" id="locate-button" type="button" aria-label="Find my location" title="Find my location">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <circle cx="10" cy="10" r="5.2"></circle>

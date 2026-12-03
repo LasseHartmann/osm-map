@@ -241,6 +241,25 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 L.control.zoom({ position: "bottomright" }).addTo(map);
 
+const invalidateMapSize = () => {
+  map.invalidateSize({ pan: false, debounceMoveend: true });
+};
+if ("ResizeObserver" in window) {
+  const mapSizeObserver = new ResizeObserver(invalidateMapSize);
+  mapSizeObserver.observe(document.querySelector("#map"));
+} else {
+  window.addEventListener("resize", invalidateMapSize);
+}
+window.visualViewport?.addEventListener("resize", () => {
+  invalidateMapSize();
+});
+window.addEventListener("orientationchange", () => {
+  window.setTimeout(invalidateMapSize, 250);
+});
+window.addEventListener("pageshow", () => {
+  invalidateMapSize();
+});
+
 const elements = {
   catalog: document.querySelector("#catalog-list"),
   catalogCount: document.querySelector("#catalog-count"),
@@ -353,6 +372,43 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+async function fetchNearbyFeatures(query, signal) {
+  let response;
+  try {
+    response = await fetch("/api/overpass", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+      signal,
+    });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return fetchFromPublicOverpass(query, signal);
+  }
+
+  if ([404, 405, 501].includes(response.status)) {
+    return fetchFromPublicOverpass(query, signal);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || `Nearby search is unavailable (${response.status}).`);
+  }
+  return response.json();
+}
+
+async function fetchFromPublicOverpass(query, signal) {
+  const response = await fetch("https://overpass-api.de/api/interpreter", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body: `data=${encodeURIComponent(query)}`,
+    signal,
+  });
+  if (!response.ok) {
+    throw new Error(`Nearby search is temporarily unavailable (${response.status}). Please try again.`);
+  }
+  return response.json();
+}
+
 async function searchNearby() {
   state.requestController?.abort();
   const controller = new AbortController();
@@ -370,14 +426,7 @@ async function searchNearby() {
   elements.mapCaption.textContent = `${center.lat.toFixed(4)}, ${center.lng.toFixed(4)}`;
 
   try {
-    const response = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
-      body: `data=${encodeURIComponent(buildQuery())}`,
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`OpenStreetMap query failed (${response.status}).`);
-    const data = await response.json();
+    const data = await fetchNearbyFeatures(buildQuery(), controller.signal);
     if (controller.signal.aborted) return;
     state.results = (data.elements || [])
       .filter((element) => element.type === "node" || element.center)
