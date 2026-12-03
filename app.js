@@ -236,31 +236,12 @@ const map = L.map("map", { zoomControl: false, scrollWheelZoom: true }).setView(
   15,
 );
 
-const markerLayer = (
-  typeof L.markerClusterGroup === "function"
-    ? L.markerClusterGroup({
-        maxClusterRadius: 48,
-        showCoverageOnHover: false,
-        spiderfyOnMaxZoom: true,
-        disableClusteringAtZoom: 17,
-        iconCreateFunction(cluster) {
-          const count = cluster.getChildCount();
-          const size = count < 10 ? "small" : count < 100 ? "medium" : "large";
-          return L.divIcon({
-            html: `<div><span>${count}</span></div>`,
-            className: `marker-cluster marker-cluster-${size}`,
-            iconSize: L.point(40, 40),
-          });
-        },
-      })
-    : L.layerGroup()
-).addTo(map);
-
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: "",
 }).addTo(map);
 L.control.zoom({ position: "bottomright" }).addTo(map);
+const markerLayer = L.layerGroup().addTo(map);
 
 const invalidateMapSize = () => {
   map.invalidateSize({ pan: false, debounceMoveend: true });
@@ -549,19 +530,41 @@ function renderResults() {
 
 function updateMarkers() {
   markerLayer.clearLayers();
-  const markerStep = Math.max(1, Math.ceil(state.results.length / 1200));
-  const mapResults = state.results
-    .filter((_, index) => index % markerStep === 0)
-    .slice(0, 1200);
-  state.markers = mapResults.map((result) => {
-    const marker = L.marker([result.lat, result.lon], {
+  const zoom = map.getZoom();
+  const groups = new Map();
+  const results = state.results.slice(0, 1200);
+  results.forEach((result) => {
+    const point = map.project([result.lat, result.lon], zoom);
+    const key = zoom >= 17 ? result.id : `${Math.floor(point.x / 48)}:${Math.floor(point.y / 48)}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(result);
+  });
+
+  state.markers = [];
+  groups.forEach((group) => {
+    const isCluster = group.length > 1;
+    const lat = group.reduce((sum, result) => sum + result.lat, 0) / group.length;
+    const lon = group.reduce((sum, result) => sum + result.lon, 0) / group.length;
+    const marker = L.marker([lat, lon], {
       icon: L.divIcon({
-        className: "map-point-icon",
-        html: '<span class="map-marker"></span>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
+        className: isCluster ? "map-cluster-icon" : "map-point-icon",
+        html: isCluster
+          ? `<span class="map-cluster-dot">${group.length}</span>`
+          : '<span class="map-marker"></span>',
+        iconSize: isCluster ? [34, 34] : [18, 18],
+        iconAnchor: isCluster ? [17, 17] : [9, 9],
       }),
-    });
+    }).addTo(markerLayer);
+    if (isCluster) {
+      marker.on("click", () => {
+        const bounds = L.latLngBounds(group.map((result) => [result.lat, result.lon]));
+        map.fitBounds(bounds, { padding: [40, 40], maxZoom: Math.min(17, zoom + 3) });
+      });
+      return;
+    }
+
+    const result = group[0];
+    state.markers.push(marker);
     const popup = document.createElement("div");
     popup.append(
       makeText("div", result.name, "popup-title"),
@@ -569,13 +572,7 @@ function updateMarkers() {
     );
     marker.bindPopup(popup);
     marker.on("click", () => highlightResult(result.id));
-    return marker;
   });
-  if (typeof markerLayer.addLayers === "function") {
-    markerLayer.addLayers(state.markers);
-  } else {
-    state.markers.forEach((marker) => markerLayer.addLayer(marker));
-  }
 }
 
 function highlightResult(id) {
@@ -605,6 +602,7 @@ elements.searchAreaButton.addEventListener("click", searchNearby);
 let zoomSearchTimer;
 map.on("zoomend", () => {
   window.clearTimeout(zoomSearchTimer);
+  updateMarkers();
   if (radiusForZoom(map.getZoom()) === state.radius) return;
   zoomSearchTimer = window.setTimeout(searchNearby, 350);
 });

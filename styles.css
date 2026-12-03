@@ -664,24 +664,26 @@ input::placeholder {
   background: transparent;
 }
 
-.marker-cluster-small,
-.marker-cluster-medium,
-.marker-cluster-large {
-  background-color: rgb(227 38 63 / 24%);
+.map-cluster-icon {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
 }
 
-.marker-cluster-small div,
-.marker-cluster-medium div,
-.marker-cluster-large div {
-  background-color: #e3263f;
+.map-cluster-dot {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e3263f;
+  box-shadow: 0 0 0 1px #a9162b, 0 1px 6px rgb(56 20 24 / 40%);
   color: #fff;
   font-family: "DM Sans", sans-serif;
+  font-size: 10px;
   font-weight: 700;
-}
-
-.marker-cluster {
-  border: 2px solid #fff;
-  box-shadow: 0 1px 6px rgb(56 20 24 / 32%);
 }
 
 .leaflet-popup-content-wrapper {
