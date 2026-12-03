@@ -23,5 +23,7 @@ geolocation permission when requested.
 
 The feature guide is a curated catalog of common OpenStreetMap tags, not an
 exhaustive list of every tag in the OpenStreetMap database. Results are queried
-within 700 metres of the map centre. Select a feature or category, or use
-**Search this area** after moving the map.
+within 700–1,200 metres of the map centre depending on zoom; zooming out
+refreshes the search with a wider radius. Nearby markers cluster together at
+lower zoom levels and separate into red dots as you zoom in. Select a feature
+or category, or use **Search this area** after moving the map.

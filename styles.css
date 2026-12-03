@@ -623,8 +623,8 @@ input::placeholder {
   height: 9px;
   border: 2px solid #fff;
   border-radius: 50%;
-  background: #e6a558;
-  box-shadow: 0 0 0 1px #e6a558;
+  background: #e3263f;
+  box-shadow: 0 0 0 1px #e3263f;
 }
 
 .map-attribution {
@@ -648,13 +648,40 @@ input::placeholder {
 }
 
 .map-marker {
-  width: 17px;
-  height: 17px;
-  border: 3px solid #fff;
-  border-radius: 50% 50% 50% 0;
-  background: #d8964a;
-  box-shadow: 0 2px 6px rgb(32 52 42 / 30%);
-  transform: rotate(-45deg);
+  display: block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #e3263f;
+  box-shadow: 0 0 0 1px #a9162b, 0 1px 6px rgb(56 20 24 / 40%);
+}
+
+.map-point-icon {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+}
+
+.marker-cluster-small,
+.marker-cluster-medium,
+.marker-cluster-large {
+  background-color: rgb(227 38 63 / 24%);
+}
+
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  background-color: #e3263f;
+  color: #fff;
+  font-family: "DM Sans", sans-serif;
+  font-weight: 700;
+}
+
+.marker-cluster {
+  border: 2px solid #fff;
+  box-shadow: 0 1px 6px rgb(56 20 24 / 32%);
 }
 
 .leaflet-popup-content-wrapper {

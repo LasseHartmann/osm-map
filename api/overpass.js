@@ -1,5 +1,5 @@
 const queryPattern =
-  /^\[out:json\]\[timeout:25\];\((?:nwr\(around:700,-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?\)\["(?:amenity|shop|craft|healthcare|emergency|leisure|tourism|historic|highway|railway|natural|waterway|place|office)"~"\^\([a-z0-9_|]+\)\$"\];\s*)+\);out center tags;$/;
+  /^\[out:json\]\[timeout:25\];\((?:nwr\(around:(?:700|850|1000|1150|1200),-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?\)\["(?:amenity|shop|craft|healthcare|emergency|leisure|tourism|historic|highway|railway|natural|waterway|place|office)"~"\^\([a-z0-9_|]+\)\$"\];\s*)+\);out center tags;$/;
 
 function getRegionalEndpoint(latitude, longitude) {
   if (latitude >= -60 && latitude <= 13 && longitude >= -85 && longitude <= -30) {
@@ -42,9 +42,25 @@ module.exports = async function handler(request, response) {
     return response.status(400).json({ error: "Invalid nearby-search query." });
   }
 
-  const coordinates = query.match(/nwr\(around:700,(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)/);
-  const latitude = Number(coordinates[1]);
-  const longitude = Number(coordinates[2]);
+  const selectors = [
+    ...query.matchAll(/nwr\(around:(\d+),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\)/g),
+  ];
+  const [radius, latitude, longitude] = selectors[0].slice(1).map(Number);
+  const sameSearchArea = selectors.every((selector) =>
+    selector[1] === selectors[0][1] &&
+    selector[2] === selectors[0][2] &&
+    selector[3] === selectors[0][3],
+  );
+  if (
+    selectors.length > 20 ||
+    !sameSearchArea ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return response.status(400).json({ error: "Invalid nearby-search area." });
+  }
   const regionalEndpoint = getRegionalEndpoint(latitude, longitude);
   const endpoints = [
     `https://ovp.dresel.systems/${regionalEndpoint}/interpreter`,

@@ -228,12 +228,33 @@ const state = {
   markers: [],
   requestController: null,
   center: { lat: 51.5072, lon: -0.1276 },
+  radius: 700,
 };
 
 const map = L.map("map", { zoomControl: false, scrollWheelZoom: true }).setView(
   [state.center.lat, state.center.lon],
   15,
 );
+
+const markerLayer = (
+  typeof L.markerClusterGroup === "function"
+    ? L.markerClusterGroup({
+        maxClusterRadius: 48,
+        showCoverageOnHover: false,
+        spiderfyOnMaxZoom: true,
+        disableClusteringAtZoom: 17,
+        iconCreateFunction(cluster) {
+          const count = cluster.getChildCount();
+          const size = count < 10 ? "small" : count < 100 ? "medium" : "large";
+          return L.divIcon({
+            html: `<div><span>${count}</span></div>`,
+            className: `marker-cluster marker-cluster-${size}`,
+            iconSize: L.point(40, 40),
+          });
+        },
+      })
+    : L.layerGroup()
+).addTo(map);
 
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
@@ -273,6 +294,7 @@ const elements = {
   locateButton: document.querySelector("#locate-button"),
   searchAreaButton: document.querySelector("#search-area-button"),
   mapCaption: document.querySelector("#map-caption"),
+  searchRadiusNote: document.querySelector("#search-radius-note"),
 };
 
 function renderTabs() {
@@ -362,10 +384,14 @@ function buildQuery() {
   const selectors = [...byKey.entries()]
     .map(([key, values]) => {
       const regex = [...values].map(escapeRegex).join("|");
-      return `nwr(around:700,${center.lat},${center.lng})["${key}"~"^(${regex})$"];`;
+      return `nwr(around:${state.radius},${center.lat},${center.lng})["${key}"~"^(${regex})$"];`;
     })
     .join("\n");
   return `[out:json][timeout:25];(${selectors});out center tags;`;
+}
+
+function radiusForZoom(zoom) {
+  return Math.min(1200, 700 + Math.max(0, 15 - Math.floor(zoom)) * 150);
 }
 
 function escapeRegex(value) {
@@ -410,14 +436,17 @@ async function fetchFromPublicOverpass(query, signal) {
 }
 
 async function searchNearby() {
+  window.clearTimeout(zoomSearchTimer);
   state.requestController?.abort();
   const controller = new AbortController();
   state.requestController = controller;
+  state.radius = radiusForZoom(map.getZoom());
   elements.searchAreaButton.disabled = true;
   elements.resultCount.textContent = "…";
   elements.resultContext.textContent = state.selectedFeature
-    ? `${state.selectedFeature.label} · 700 m radius`
-    : `${state.activeGroup === "All" ? "All catalogued features" : state.activeGroup} · 700 m radius`;
+    ? `${state.selectedFeature.label} · ${formatDistance(state.radius)} radius`
+    : `${state.activeGroup === "All" ? "All catalogued features" : state.activeGroup} · ${formatDistance(state.radius)} radius`;
+  elements.searchRadiusNote.textContent = `OpenStreetMap contributors · Results within ${formatDistance(state.radius)}`;
   elements.results.replaceChildren(
     makeText("p", "Searching OpenStreetMap nearby…", "loading-state"),
   );
@@ -519,16 +548,20 @@ function renderResults() {
 }
 
 function updateMarkers() {
-  state.markers.forEach((marker) => map.removeLayer(marker));
-  state.markers = state.results.slice(0, 250).map((result) => {
+  markerLayer.clearLayers();
+  const markerStep = Math.max(1, Math.ceil(state.results.length / 1200));
+  const mapResults = state.results
+    .filter((_, index) => index % markerStep === 0)
+    .slice(0, 1200);
+  state.markers = mapResults.map((result) => {
     const marker = L.marker([result.lat, result.lon], {
       icon: L.divIcon({
-        className: "",
+        className: "map-point-icon",
         html: '<span class="map-marker"></span>',
-        iconSize: [19, 19],
-        iconAnchor: [9, 15],
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
       }),
-    }).addTo(map);
+    });
     const popup = document.createElement("div");
     popup.append(
       makeText("div", result.name, "popup-title"),
@@ -538,6 +571,11 @@ function updateMarkers() {
     marker.on("click", () => highlightResult(result.id));
     return marker;
   });
+  if (typeof markerLayer.addLayers === "function") {
+    markerLayer.addLayers(state.markers);
+  } else {
+    state.markers.forEach((marker) => markerLayer.addLayer(marker));
+  }
 }
 
 function highlightResult(id) {
@@ -563,6 +601,13 @@ elements.featureSearch.addEventListener("input", () => {
 });
 
 elements.searchAreaButton.addEventListener("click", searchNearby);
+
+let zoomSearchTimer;
+map.on("zoomend", () => {
+  window.clearTimeout(zoomSearchTimer);
+  if (radiusForZoom(map.getZoom()) === state.radius) return;
+  zoomSearchTimer = window.setTimeout(searchNearby, 350);
+});
 
 elements.placeSearch.addEventListener("submit", async (event) => {
   event.preventDefault();
